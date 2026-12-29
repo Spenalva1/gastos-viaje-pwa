@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3864">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gastos">
+  <title>Gastos Europa 2027</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Gastos Europa 2027</h1>
+    <button id="estado" class="estado" type="button">…</button>
+  </header>
+
+  <main>
+    <!-- Cargar -->
+    <section id="vista-cargar" class="vista activa">
+      <div class="monto-fila">
+        <input id="monto" class="monto" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </div>
+      <div id="monedas" class="chips centro"></div>
+
+      <h2>Categoría</h2>
+      <div id="categorias" class="chips grilla"></div>
+
+      <h2>Medio de pago</h2>
+      <div id="medios" class="chips"></div>
+      <p id="tipo-medio" class="ayuda"></p>
+
+      <input id="concepto" class="campo" type="text" placeholder="Concepto (ej: cena en Trastevere)" autocomplete="off" maxlength="120">
+
+      <div class="dos">
+        <div>
+          <h2>Pagó</h2>
+          <div id="pago" class="chips"></div>
+        </div>
+        <div>
+          <h2>Para</h2>
+          <div id="para" class="chips"></div>
+        </div>
+      </div>
+
+      <details id="mas">
+        <summary>Fecha, ciudad y nota</summary>
+        <label>Fecha <input id="fecha" class="campo" type="date"></label>
+        <label>Ciudad <select id="ciudad" class="campo"></select></label>
+        <label>Nota <input id="nota" class="campo" type="text" maxlength="200" autocomplete="off"></label>
+      </details>
+      <p id="resumen-fecha" class="ayuda"></p>
+
+      <button id="guardar" class="btn principal" type="button">Guardar gasto</button>
+    </section>
+
+    <!-- Últimos -->
+    <section id="vista-ultimos" class="vista">
+      <p class="ayuda">Los gastos ya enviados se corrigen en la planilla. Los pendientes se pueden borrar acá.</p>
+      <ul id="lista" class="lista"></ul>
+    </section>
+
+    <!-- Ajustes -->
+    <section id="vista-ajustes" class="vista">
+      <h2>¿Quién usa este celu?</h2>
+      <div id="yo" class="chips"></div>
+
+      <label>URL del Apps Script (termina en /exec)
+        <input id="cfg-url" class="campo" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      </label>
+      <label>Token
+        <input id="cfg-token" class="campo" type="password" autocomplete="off">
+      </label>
+
+      <button id="cfg-guardar" class="btn principal" type="button">Guardar y probar conexión</button>
+      <button id="cfg-listas" class="btn" type="button">Actualizar listas desde la planilla</button>
+      <button id="cfg-compartir" class="btn" type="button">Link de configuración para el otro celu</button>
+      <p class="ayuda">El link lleva el token. Mandalo solo por un chat privado.</p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-vista="cargar" class="activa" type="button">➕<span>Cargar</span></button>
+    <button data-vista="ultimos" type="button">🧾<span>Últimos</span></button>
+    <button data-vista="ajustes" type="button">⚙️<span>Ajustes</span></button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

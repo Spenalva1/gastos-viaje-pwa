@@ -13,9 +13,7 @@ window.APP_DEFAULTS = {
     'Actividades y entradas', 'Compras', 'Otros'],
   monedas: ['EUR', 'GBP', 'USD', 'ARS', 'UYU'],
   ciudades: ['Antes del viaje', 'Londres', 'París', 'Roma', 'Barcelona', 'Sevilla',
-    'Granada', 'Madrid', 'Otra'],
-  personas: ['Santi', 'Cata'],
-  para: ['Ambos', 'Santi', 'Cata']
+    'Granada', 'Madrid', 'Otra']
 };
 
 // Para sugerir ciudad y moneda según la fecha del gasto.

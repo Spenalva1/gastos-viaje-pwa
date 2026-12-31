@@ -1,5 +1,5 @@
 // Cambiá la versión cada vez que publiques cambios en la app.
-const CACHE = 'gastos-v1';
+const CACHE = 'gastos-v2';
 const ARCHIVOS = [
   './',
   './index.html',

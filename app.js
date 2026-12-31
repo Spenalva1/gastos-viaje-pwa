@@ -18,7 +18,7 @@
     }
   };
 
-  let settings = Object.assign({ url: '', token: '', yo: '' }, LS.get(K.settings, {}));
+  let settings = Object.assign({ url: '', token: '' }, LS.get(K.settings, {}));
   let config = validarConfig(LS.get(K.config, null)) || window.APP_DEFAULTS;
   let form = {};
   let enviando = false;
@@ -79,13 +79,6 @@
     return config.medios.find(m => m.nombre === nombre);
   }
 
-  /** Si el medio tiene titular, esa persona pagó. Si no, quien usa el celu. */
-  function pagoPorMedio(nombre) {
-    const m = medioPorNombre(nombre);
-    if (m && config.personas.includes(m.titular)) return m.titular;
-    return config.personas.includes(settings.yo) ? settings.yo : config.personas[0];
-  }
-
   // ---------- Formulario ----------
   function resetForm(completo) {
     const ultimo = LS.get(K.ultimo, {});
@@ -99,8 +92,6 @@
         ciudad: t.ciudad,
         moneda: t.moneda || ultimo.moneda || config.monedas[0],
         medio: medio,
-        pago: pagoPorMedio(medio),
-        para: config.para[0],
         categoria: null
       };
     } else {
@@ -137,9 +128,7 @@
     chips('#categorias', config.categorias.map(c => ({
       valor: c, etiqueta: (window.ICONOS_CATEGORIA[c] || '•') + ' ' + c
     })), 'categoria');
-    chips('#medios', config.medios.map(m => m.nombre), 'medio', v => { form.pago = pagoPorMedio(v); });
-    chips('#pago', config.personas, 'pago');
-    chips('#para', config.para, 'para');
+    chips('#medios', config.medios.map(m => m.nombre), 'medio');
 
     const m = medioPorNombre(form.medio);
     $('#tipo-medio').textContent = m ? 'Tipo: ' + m.tipo : '';
@@ -170,10 +159,7 @@
       monto: monto,
       moneda: form.moneda,
       medio: form.medio,
-      pago: form.pago,
-      para: form.para,
-      nota: $('#nota').value.trim(),
-      cargo: settings.yo || ''
+      nota: $('#nota').value.trim()
     };
 
     const cola = LS.get(K.queue, []);
@@ -279,7 +265,7 @@
       const borrar = g.estado === 'pendiente' ? '<button class="borrar" data-id="' + escapar(g.id) + '" type="button">Borrar</button>' : '';
       return '<li><div class="info">' +
         '<div class="linea1"><span>' + icono + ' ' + escapar(titulo) + '</span><span>' + escapar(formatoMonto(g.monto, g.moneda)) + '</span></div>' +
-        '<div class="linea2">' + escapar(g.fecha + ' · ' + g.ciudad + ' · ' + g.medio + ' · pagó ' + g.pago) + '</div>' +
+        '<div class="linea2">' + escapar(g.fecha + ' · ' + g.ciudad + ' · ' + g.medio) + '</div>' +
         '<div class="badge ' + g.estado + '">' + g.estado + '</div>' +
         '</div>' + borrar + '</li>';
     }).join('');
@@ -295,22 +281,6 @@
 
   // ---------- Ajustes ----------
   function renderAjustes() {
-    const el = $('#yo');
-    el.innerHTML = '';
-    config.personas.forEach(p => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip' + (settings.yo === p ? ' on' : '');
-      b.textContent = p;
-      b.addEventListener('click', () => {
-        settings.yo = p;
-        LS.set(K.settings, settings);
-        form.pago = pagoPorMedio(form.medio);
-        renderAjustes();
-        render();
-      });
-      el.appendChild(b);
-    });
     $('#cfg-url').value = settings.url;
     $('#cfg-token').value = settings.token;
   }
@@ -415,7 +385,7 @@
     renderLista();
     actualizarEstado();
 
-    if (!settings.url || !settings.token || !settings.yo) {
+    if (!settings.url || !settings.token) {
       mostrar('ajustes');
     } else {
       cargarListas(true).then(sincronizar);

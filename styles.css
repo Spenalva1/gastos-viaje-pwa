@@ -80,13 +80,19 @@ summary { font-weight: 600; cursor: pointer; }
 .btn.principal { background: var(--azul); color: #fff; margin-top: 20px; padding: 16px; font-size: 18px; }
 .btn:active { opacity: .8; }
 
-.lista { list-style: none; padding: 0; margin: 12px 0 0; }
+.buscador {
+  position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 4;
+  background: var(--fondo); padding: 4px 0 6px;
+}
+.buscador .campo { margin-top: 0; }
+.lista { list-style: none; padding: 0; margin: 8px 0 0; }
 .lista li {
   background: #fff; border: 1.5px solid var(--borde); border-radius: 12px;
   padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center;
 }
 .lista .info { flex: 1; min-width: 0; }
 .lista .linea1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.lista .linea1 span:last-child { white-space: nowrap; }
 .lista .linea2 { font-size: 13px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lista .badge { font-size: 12px; font-weight: 600; }
 .badge.enviado { color: var(--ok); }

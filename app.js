@@ -7,7 +7,8 @@
     config: 'gx.config',
     queue: 'gx.queue',     // gastos sin enviar
     historial: 'gx.hist',  // últimos gastos cargados en este celu
-    ultimo: 'gx.ultimo'    // última moneda y medio usados
+    ultimo: 'gx.ultimo',   // última moneda y medio usados
+    lista: 'gx.lista'      // última copia de los gastos de la planilla { at, items }
   };
   const LS = {
     get(k, d) {
@@ -23,6 +24,8 @@
   let form = {};
   let enviando = false;
   let ultimoError = null;
+  let bajandoLista = false;
+  let errorLista = null;
 
   const $ = s => document.querySelector(s);
 
@@ -206,6 +209,7 @@
     enviando = true;
     actualizarEstado();
     let quedan = false;
+    let huboEnvio = false;
     try {
       const lote = cola.slice(0, 50);
       const res = await post({ action: 'add', expenses: lote });
@@ -224,6 +228,7 @@
       LS.set(K.historial, hist);
 
       ultimoError = null;
+      huboEnvio = listos.size > 0;
       quedan = nuevaCola.length > 0 && (listos.size + rechazados.size) > 0;
     } catch (e) {
       ultimoError = e.message === 'token' ? 'Token incorrecto' : 'No se pudo enviar';
@@ -233,6 +238,7 @@
       renderLista();
     }
     if (quedan) setTimeout(sincronizar, 300);
+    else if (huboEnvio) bajarLista();
   }
 
   function actualizarEstado() {
@@ -255,20 +261,101 @@
   }
 
   // ---------- Lista de últimos ----------
+  /** Baja todos los gastos de la planilla y guarda una copia para usar sin conexión. */
+  async function bajarLista() {
+    if (bajandoLista || !settings.url || !settings.token || !navigator.onLine) { renderLista(); return; }
+    bajandoLista = true;
+    renderLista();
+    try {
+      const res = await post({ action: 'list' });
+      if (!res || !res.ok) throw new Error((res && res.error) || 'error');
+      if (!Array.isArray(res.items)) throw new Error('accion');
+      LS.set(K.lista, { at: Date.now(), items: res.items });
+      errorLista = null;
+    } catch (e) {
+      errorLista = e.message === 'accion'
+        ? 'Para ver la planilla, actualizá el Apps Script (ver LEEME).'
+        : e.message === 'token' ? 'Token incorrecto.' : 'No se pudo actualizar la lista.';
+    } finally {
+      bajandoLista = false;
+      renderLista();
+    }
+  }
+
+  /** Minúsculas y sin tildes, para buscar "paris" y encontrar "París". */
+  function normalizar(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function textoBusqueda(g) {
+    const m = typeof g.monto === 'number' ? g.monto : 0;
+    return normalizar([
+      g.concepto, g.categoria, g.ciudad, g.medio, g.nota, g.moneda, g.fecha,
+      String(m), m.toFixed(2), m.toFixed(2).replace('.', ','), formatoMonto(m, '')
+    ].join(' '));
+  }
+
+  function horaCorta(ms) {
+    const d = new Date(ms);
+    const hoyStr = new Date().toDateString();
+    const hora = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return d.toDateString() === hoyStr ? 'hoy ' + hora : d.toLocaleDateString('es-AR') + ' ' + hora;
+  }
+
+  function itemHtml(g, estado) {
+    const icono = window.ICONOS_CATEGORIA[g.categoria] || '•';
+    const titulo = g.concepto || g.categoria || 'Gasto';
+    const monto = typeof g.monto === 'number' ? formatoMonto(g.monto, g.moneda) : '';
+    const detalle = [g.fecha, g.ciudad, g.medio].filter(Boolean).join(' · ');
+    const borrar = estado === 'pendiente'
+      ? '<button class="borrar" data-id="' + escapar(g.id) + '" type="button">Borrar</button>' : '';
+    const badge = estado ? '<div class="badge ' + estado + '">' + estado + '</div>' : '';
+    return '<li><div class="info">' +
+      '<div class="linea1"><span>' + icono + ' ' + escapar(titulo) + '</span><span>' + escapar(monto) + '</span></div>' +
+      '<div class="linea2">' + escapar(detalle) + '</div>' + badge +
+      '</div>' + borrar + '</li>';
+  }
+
+  /** Pendientes de este celu arriba; después, todos los gastos de la planilla. */
   function renderLista() {
-    const hist = LS.get(K.historial, []).slice(0, 40);
+    const q = normalizar($('#buscar').value.trim());
+    const copia = LS.get(K.lista, null);
+    const planilla = (copia && copia.items) || [];
+    const enPlanilla = new Set(planilla.map(g => g.id));
+
+    const pendientes = LS.get(K.queue, []).slice().reverse();
+    const rechazados = LS.get(K.historial, []).filter(g => g.estado === 'rechazado' && !enPlanilla.has(g.id)).slice(0, 5);
+
+    const filas = []
+      .concat(pendientes.map(g => ({ g: g, estado: 'pendiente' })))
+      .concat(rechazados.map(g => ({ g: g, estado: 'rechazado' })))
+      .concat(planilla.map(g => ({ g: g, estado: '' })));
+
+    // Cada palabra tiene que aparecer: "arco 36" encuentra el Arco del Triunfo de 36 €.
+    const palabras = q.split(/\s+/).filter(Boolean);
+    const visibles = palabras.length
+      ? filas.filter(f => { const t = textoBusqueda(f.g); return palabras.every(w => t.includes(w)); })
+      : filas;
+
+    // Estado de la lista
+    let estado;
+    if (bajandoLista) estado = 'Actualizando…';
+    else if (errorLista) estado = errorLista + (copia ? ' Mostrando la copia de ' + horaCorta(copia.at) + '.' : '');
+    else if (copia && !navigator.onLine) estado = 'Sin conexión. Copia de ' + horaCorta(copia.at) + '.';
+    else if (copia) estado = 'Planilla actualizada ' + horaCorta(copia.at) + '.';
+    else estado = settings.url ? 'Todavía no se bajó la planilla.' : 'Configurá la app en Ajustes para ver la planilla.';
+    const cuenta = q
+      ? visibles.length + ' resultado' + (visibles.length === 1 ? '' : 's') + '. '
+      : planilla.length ? planilla.length + ' gastos. ' : '';
+    $('#lista-estado').textContent = cuenta + estado;
+
     const ul = $('#lista');
-    if (!hist.length) { ul.innerHTML = '<li><div class="info">Todavía no cargaste gastos en este celu.</div></li>'; return; }
-    ul.innerHTML = hist.map(g => {
-      const icono = window.ICONOS_CATEGORIA[g.categoria] || '•';
-      const titulo = g.concepto || g.categoria;
-      const borrar = g.estado === 'pendiente' ? '<button class="borrar" data-id="' + escapar(g.id) + '" type="button">Borrar</button>' : '';
-      return '<li><div class="info">' +
-        '<div class="linea1"><span>' + icono + ' ' + escapar(titulo) + '</span><span>' + escapar(formatoMonto(g.monto, g.moneda)) + '</span></div>' +
-        '<div class="linea2">' + escapar(g.fecha + ' · ' + g.ciudad + ' · ' + g.medio) + '</div>' +
-        '<div class="badge ' + g.estado + '">' + g.estado + '</div>' +
-        '</div>' + borrar + '</li>';
-    }).join('');
+    if (!visibles.length) {
+      ul.innerHTML = '<li><div class="info">' + (q ? 'No hay gastos que coincidan.' : 'Todavía no hay gastos.') + '</div></li>';
+      return;
+    }
+    // Con muchos gastos, mostrar los primeros 300 alcanza; el buscador encuentra el resto.
+    ul.innerHTML = visibles.slice(0, 300).map(f => itemHtml(f.g, f.estado)).join('');
   }
 
   function borrarPendiente(id) {
@@ -312,7 +399,7 @@
     settings.token = $('#cfg-token').value.trim();
     LS.set(K.settings, settings);
     actualizarEstado();
-    if (await cargarListas(false)) sincronizar();
+    if (await cargarListas(false)) { await sincronizar(); bajarLista(); }
   }
 
   async function compartirConfig() {
@@ -347,7 +434,7 @@
   function mostrar(vista) {
     document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === 'vista-' + vista));
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('activa', b.dataset.vista === vista));
-    if (vista === 'ultimos') renderLista();
+    if (vista === 'ultimos') bajarLista();
     if (vista === 'ajustes') renderAjustes();
     window.scrollTo(0, 0);
   }
@@ -368,6 +455,7 @@
       render();
     });
     $('#ciudad').addEventListener('change', e => { form.ciudad = e.target.value; render(); });
+    $('#buscar').addEventListener('input', renderLista);
     $('#lista').addEventListener('click', e => {
       const b = e.target.closest('.borrar');
       if (b) borrarPendiente(b.dataset.id);
@@ -388,7 +476,7 @@
     if (!settings.url || !settings.token) {
       mostrar('ajustes');
     } else {
-      cargarListas(true).then(sincronizar);
+      cargarListas(true).then(sincronizar).then(bajarLista);
     }
 
     if ('serviceWorker' in navigator) {

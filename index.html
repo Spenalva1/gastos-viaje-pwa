@@ -49,8 +49,12 @@
 
     <!-- Últimos -->
     <section id="vista-ultimos" class="vista">
-      <p class="ayuda">Los gastos ya enviados se corrigen en la planilla. Los pendientes se pueden borrar acá.</p>
+      <div class="buscador">
+        <input id="buscar" class="campo" type="search" placeholder="Buscar: concepto, monto, ciudad…" autocomplete="off">
+      </div>
+      <p id="lista-estado" class="ayuda"></p>
       <ul id="lista" class="lista"></ul>
+      <p class="ayuda">Los gastos enviados se corrigen en la planilla. Los pendientes se pueden borrar acá.</p>
     </section>
 
     <!-- Ajustes -->
